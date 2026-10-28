@@ -1,174 +1,338 @@
 /**
  * Javascript module for Clickable Boxes form.
- * Handles the grid view, drag and drop, and dynamic text extraction.
+ *
+ * @module     mod_clickableboxes/form_grid
+ * @copyright  2026
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery'], function($) {
-    return {
-        init: function(strings) {
-            $(document).ready(function() {
-                var maxRepeats = $('input[name="box_repeats"]').val();
-                if (!maxRepeats || maxRepeats == 0) {
-                    return;
-                }
 
-                var firstItem = $('[id^="fitem_id_boxheading_0"]').first();
-                if (firstItem.length === 0) {
-                    return;
-                }
+const updateSortOrder = () => {
+    const selector = '#clickableboxes-admin-grid .clickablebox-admin-card';
+    const cards = document.querySelectorAll(selector);
 
-                var gridHtml = '<div id="clickableboxes-admin-grid"></div>';
-                var backBtn = $('<button type="button" id="back-to-grid-btn" class="btn btn-secondary mb-3" style="display:none;">'
-                                + ' &larr; ' + strings.backtogrid + '</button>');
+    cards.forEach((card, index) => {
+        const target = card.dataset.target;
+        const input = document.querySelector(`input[name="boxsortorder[${target}]"]`);
 
-                firstItem.before(gridHtml);
-                firstItem.before(backBtn);
-
-                var grid = $('#clickableboxes-admin-grid');
-                var addBoxBtnContainer = $('input[name="box_add_fields"]').closest('.form-group, .fitem');
-
-                // Loop through all boxes to create cards and hide the actual form fields.
-                for (var i = 0; i < maxRepeats; i++) {
-                    var elements = $();
-                    elements = elements.add($('[id^="fitem_id_boxheading_'+i+'"]'));
-                    elements = elements.add($('[id^="fitem_id_boximage_'+i+'"]'));
-                    var linkGroupWrapper = $('[id^="fgroup_id_boxlinkgroup_'+i+'"]');
-                    elements = elements.add(linkGroupWrapper);
-
-                    var contentWrapper = $('[id^="fitem_id_boxcontent_'+i+'"]');
-                    elements = elements.add(contentWrapper);
-
-                    elements.addClass('admin-box-group-'+i);
-                    elements.hide();
-
-                    var textarea = contentWrapper.find('textarea');
-                    var rawHtml = textarea.val() || '';
-                    var tempDiv = $('<div>').html(rawHtml);
-                    var plainText = tempDiv.text().trim();
-                    var previewText = plainText.length > 0 ? plainText.substring(0, 40) + '...' : strings.clicktoedit;
-
-                    // Use the localized string passed from PHP
-                    var boxTitle = strings.boxnumber.replace('###', (i + 1));
-
-                    // Create the visual Card with draggable attribute.
-                    var card = $('<div class="clickablebox-admin-card" draggable="true" data-target="' + i + '">'
-                                 + '<strong>' + boxTitle + '</strong><br>'
-                                 + '<small style="color:#666; display:block; margin-top:10px;">' + previewText + '</small></div>');
-                    grid.append(card);
-                }
-
-                // Hover effects for the cards.
-                $('.clickablebox-admin-card').hover(function(){
-                    $(this).css({'box-shadow': '0 6px 12px rgba(0,0,0,0.1)'});
-                }, function(){
-                    $(this).css({'box-shadow': 'none'});
-                });
-
-                // Click event: Hide grid AND 'Add box' button, show specific form fields.
-                $('.clickablebox-admin-card').on('click', function(e) {
-                    e.preventDefault();
-                    var target = $(this).data('target');
-                    grid.hide();
-                    addBoxBtnContainer.hide();
-                    $('.admin-box-group-' + target).fadeIn();
-                    $('#back-to-grid-btn').fadeIn();
-                });
-
-                // Back button event: Hide fields, UPDATE live text, show grid AND 'Add box' button.
-                $('#back-to-grid-btn').on('click', function() {
-                    for (var i = 0; i < maxRepeats; i++) {
-                        $('.admin-box-group-' + i).hide();
-
-                        var contentWrapper = $('[id^="fitem_id_boxcontent_'+i+'"]');
-                        var rawHtml = '';
-
-                        if (contentWrapper.find('.editor_atto_content').length > 0) {
-                            rawHtml = contentWrapper.find('.editor_atto_content').html();
-                        } else if (contentWrapper.find('iframe').length > 0) {
-                            try {
-                                rawHtml = contentWrapper.find('iframe').contents().find('body').html();
-                            } catch(e) {
-                                rawHtml = contentWrapper.find('textarea').val();
-                            }
-                        } else {
-                            rawHtml = contentWrapper.find('textarea').val() || '';
-                        }
-
-                        if (!rawHtml) {
-                            rawHtml = '';
-                        }
-
-                        var tempDiv = $('<div>').html(rawHtml);
-                        var plainText = tempDiv.text().trim();
-                        var previewText = plainText.length > 0 ? plainText.substring(0, 40) + '...' : strings.clicktoedit;
-
-                        $('.clickablebox-admin-card[data-target="'+i+'"] small').text(previewText);
-                    }
-                    $(this).hide();
-                    grid.fadeIn();
-                    addBoxBtnContainer.fadeIn();
-                });
-
-                // HTML5 Drag & Drop Logic
-                var draggedCard = null;
-
-                $(document).on('dragstart', '.clickablebox-admin-card', function(e) {
-                    draggedCard = this;
-                    $(this).css('opacity', '0.4');
-                    e.originalEvent.dataTransfer.effectAllowed = 'move';
-                    e.originalEvent.dataTransfer.setData('text/html', this.innerHTML);
-                });
-
-                $(document).on('dragover', '.clickablebox-admin-card', function(e) {
-                    e.preventDefault();
-                    e.originalEvent.dataTransfer.dropEffect = 'move';
-                    return false;
-                });
-
-                $(document).on('dragenter', '.clickablebox-admin-card', function(e) {
-                    e.preventDefault();
-                    $(this).addClass('drag-over');
-                });
-
-                $(document).on('dragleave', '.clickablebox-admin-card', function(e) {
-                    e.preventDefault();
-                    $(this).removeClass('drag-over');
-                });
-
-                $(document).on('drop', '.clickablebox-admin-card', function(e) {
-                    e.stopPropagation();
-                    $(this).removeClass('drag-over');
-
-                    if (draggedCard !== this) {
-                        if ($(draggedCard).index() < $(this).index()) {
-                            $(draggedCard).insertAfter(this);
-                        } else {
-                            $(draggedCard).insertBefore(this);
-                        }
-                        updateSortOrder();
-                    }
-                    return false;
-                });
-
-                $(document).on('dragend', '.clickablebox-admin-card', function(e) {
-                    e.preventDefault();
-                    $(this).css('opacity', '1');
-                    $('.clickablebox-admin-card').removeClass('drag-over');
-                });
-
-                /**
-                 * Function to sync visual order with hidden inputs
-                 *
-                 * @return void
-                 */
-                function updateSortOrder() {
-                    $('#clickableboxes-admin-grid .clickablebox-admin-card').each(function(index) {
-                        var target = $(this).data('target');
-                        $('input[name="boxsortorder[' + target + ']"]').val(index + 1);
-                    });
-                }
-
-                updateSortOrder();
-            });
+        if (input) {
+            input.value = index + 1;
         }
+    });
+};
+
+export const init = (strings) => {
+    const initGrid = () => {
+        const maxRepeatsInput = document.querySelector('input[name="box_repeats"]');
+        if (!maxRepeatsInput) {
+            return;
+        }
+
+        const maxRepeats = parseInt(maxRepeatsInput.value, 10);
+        if (isNaN(maxRepeats) || maxRepeats === 0) {
+            return;
+        }
+
+        const firstItem = document.querySelector('[id^="fitem_id_boxheading_0"]');
+        if (!firstItem) {
+            return;
+        }
+
+        const gridHtml = document.createElement('div');
+        gridHtml.id = 'clickableboxes-admin-grid';
+
+        const createBackButton = (id) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = id;
+            btn.className = 'back-to-grid-btn btn btn-secondary mb-3 mt-3';
+            btn.style.display = 'none';
+            btn.innerHTML = `&larr; ${strings.backtogrid}`;
+            return btn;
+        };
+
+        const backBtnTop = createBackButton('back-to-grid-btn-top');
+        const backBtnBottom = createBackButton('back-to-grid-btn-bottom');
+
+        firstItem.parentNode.insertBefore(gridHtml, firstItem);
+        firstItem.parentNode.insertBefore(backBtnTop, firstItem);
+
+        const grid = document.getElementById('clickableboxes-admin-grid');
+        const addBoxBtn = document.querySelector('input[name="box_add_fields"]');
+
+        const addBoxBtnContainer = addBoxBtn
+            ? addBoxBtn.closest('.form-group, .fitem')
+            : null;
+
+        if (addBoxBtnContainer) {
+            addBoxBtnContainer.parentNode.insertBefore(backBtnBottom, addBoxBtnContainer);
+        } else {
+            firstItem.parentNode.appendChild(backBtnBottom);
+        }
+
+        for (let i = 0; i < maxRepeats; i++) {
+            const elements = [
+                ...document.querySelectorAll(`[id="fitem_id_boxheading_${i}"]`),
+                ...document.querySelectorAll(`[id="fitem_id_boximage_${i}"]`),
+                ...document.querySelectorAll(`[id="fitem_id_boximagealt_${i}"]`),
+                ...document.querySelectorAll(`[id="fgroup_id_boxlinkgroup_${i}"]`),
+                ...document.querySelectorAll(`[id="fgroup_id_boxnamegroup_${i}"]`),
+                ...document.querySelectorAll(`[id="fitem_id_boxcontent_${i}"]`)
+            ];
+
+            elements.forEach(el => {
+                el.classList.add(`admin-box-group-${i}`);
+                el.classList.add('clickablebox-visually-hidden');
+            });
+
+            const linkGroupId = `[id="fgroup_id_boxlinkgroup_${i}"]`;
+            const linkGroupWrapper = document.querySelector(linkGroupId);
+
+            const linkInput = linkGroupWrapper
+                ? linkGroupWrapper.querySelector('input[type="text"]')
+                : null;
+
+            const targetCb = linkGroupWrapper
+                ? linkGroupWrapper.querySelector('input[type="checkbox"]')
+                : null;
+
+            if (linkInput && targetCb) {
+                const toggleCheckbox = () => {
+                    const label = targetCb.closest('label');
+                    if (linkInput.value.trim() === '') {
+                        targetCb.disabled = true;
+                        label.classList.add('clickablebox-disabled-label');
+                    } else {
+                        targetCb.disabled = false;
+                        label.classList.remove('clickablebox-disabled-label');
+                    }
+                };
+
+                linkInput.addEventListener('input', toggleCheckbox);
+                linkInput.addEventListener('change', toggleCheckbox);
+                toggleCheckbox();
+            }
+
+            const nameGroupId = `[id="fgroup_id_boxnamegroup_${i}"]`;
+            const nameGroupWrapper = document.querySelector(nameGroupId);
+
+            const boxNameInput = nameGroupWrapper
+                ? nameGroupWrapper.querySelector('input[type="text"]')
+                : null;
+
+            const customName = boxNameInput ? boxNameInput.value.trim() : '';
+            const defaultTitle = strings.boxnumber.replace('###', (i + 1));
+            const boxTitle = customName || defaultTitle;
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'edit-box-btn';
+            editBtn.innerHTML = '<i class="fa fa-pencil fa-solid fa-pen" aria-hidden="true"></i>';
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            // Aggiunta la classe text-danger per il cestino
+            deleteBtn.className = 'delete-box-btn text-danger';
+
+            const trashIcon = '<i class="fa fa-trash fa-solid fa-trash-can" aria-hidden="true"></i>';
+            deleteBtn.innerHTML = trashIcon;
+
+            const card = document.createElement('div');
+            card.className = 'clickablebox-admin-card';
+            card.draggable = true;
+            card.dataset.target = i;
+
+            card.innerHTML = `<strong class="card-title-text">${boxTitle}</strong>`;
+
+            card.appendChild(editBtn);
+            card.appendChild(deleteBtn);
+            grid.appendChild(card);
+        }
+
+        // Global Event Delegation
+        document.addEventListener('click', (e) => {
+            const editBtn = e.target.closest('.edit-box-btn');
+
+            if (editBtn) {
+                e.stopPropagation();
+                const card = editBtn.closest('.clickablebox-admin-card');
+
+                if (!card) {
+                    return;
+                }
+
+                const target = card.dataset.target;
+
+                grid.classList.add('clickablebox-visually-hidden');
+
+                if (addBoxBtnContainer) {
+                    addBoxBtnContainer.classList.add('clickablebox-visually-hidden');
+                }
+
+                const boxGroups = document.querySelectorAll(`.admin-box-group-${target}`);
+                boxGroups.forEach(el => {
+                    el.classList.remove('clickablebox-visually-hidden');
+                });
+
+                backBtnTop.style.display = 'inline-block';
+                backBtnBottom.style.display = 'inline-block';
+                return;
+            }
+
+            const deleteBtn = e.target.closest('.delete-box-btn');
+
+            if (deleteBtn) {
+                e.stopPropagation();
+                const card = deleteBtn.closest('.clickablebox-admin-card');
+
+                if (!card) {
+                    return;
+                }
+
+                const target = card.dataset.target;
+
+                if (confirm(strings.deleteconfirm)) {
+                    const inputName = `input[name="boxdeleted[${target}]"]`;
+                    const deletedInput = document.querySelector(inputName);
+
+                    if (deletedInput) {
+                        deletedInput.value = 1;
+                    }
+
+                    card.style.transition = 'opacity 0.3s ease';
+                    card.style.opacity = '0';
+
+                    setTimeout(() => {
+                        card.remove();
+                        updateSortOrder();
+                    }, 300);
+                }
+                return;
+            }
+
+            const backBtnClick = e.target.closest('.back-to-grid-btn');
+
+            if (backBtnClick) {
+                for (let i = 0; i < maxRepeats; i++) {
+                    const groupElements = document.querySelectorAll(`.admin-box-group-${i}`);
+                    groupElements.forEach(el => {
+                        el.classList.add('clickablebox-visually-hidden');
+                    });
+
+                    const nameGroupId = `[id="fgroup_id_boxnamegroup_${i}"]`;
+                    const nameGroupWrapper = document.querySelector(nameGroupId);
+
+                    const customNameInput = nameGroupWrapper
+                        ? nameGroupWrapper.querySelector('input[type="text"]')
+                        : null;
+
+                    const customName = customNameInput ? customNameInput.value.trim() : '';
+                    const defaultTitle = strings.boxnumber.replace('###', (i + 1));
+
+                    const card = document.querySelector(`.clickablebox-admin-card[data-target="${i}"]`);
+
+                    if (card) {
+                        const titleEl = card.querySelector('.card-title-text');
+
+                        if (titleEl) {
+                            titleEl.textContent = customName || defaultTitle;
+                        }
+                    }
+                }
+
+                backBtnTop.style.display = 'none';
+                backBtnBottom.style.display = 'none';
+
+                grid.classList.remove('clickablebox-visually-hidden');
+
+                if (addBoxBtnContainer) {
+                    addBoxBtnContainer.classList.remove('clickablebox-visually-hidden');
+                }
+            }
+        });
+
+        // Drag & Drop
+        let draggedCard = null;
+
+        document.addEventListener('dragstart', (e) => {
+            const card = e.target.closest('.clickablebox-admin-card');
+
+            if (card) {
+                draggedCard = card;
+                card.style.opacity = '0.4';
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/html', card.innerHTML);
+            }
+        });
+
+        document.addEventListener('dragover', (e) => {
+            const card = e.target.closest('.clickablebox-admin-card');
+
+            if (card) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+            }
+        });
+
+        document.addEventListener('dragenter', (e) => {
+            const card = e.target.closest('.clickablebox-admin-card');
+
+            if (card) {
+                e.preventDefault();
+                card.classList.add('drag-over');
+            }
+        });
+
+        document.addEventListener('dragleave', (e) => {
+            const card = e.target.closest('.clickablebox-admin-card');
+
+            if (card && !card.contains(e.relatedTarget)) {
+                card.classList.remove('drag-over');
+            }
+        });
+
+        document.addEventListener('drop', (e) => {
+            const card = e.target.closest('.clickablebox-admin-card');
+
+            if (card) {
+                e.preventDefault();
+                e.stopPropagation();
+                card.classList.remove('drag-over');
+
+                if (draggedCard && draggedCard !== card) {
+                    const cardsNodeList = grid.querySelectorAll('.clickablebox-admin-card');
+                    const allCards = Array.from(cardsNodeList);
+
+                    const draggedIndex = allCards.indexOf(draggedCard);
+                    const targetIndex = allCards.indexOf(card);
+
+                    if (draggedIndex < targetIndex) {
+                        card.parentNode.insertBefore(draggedCard, card.nextSibling);
+                    } else {
+                        card.parentNode.insertBefore(draggedCard, card);
+                    }
+
+                    updateSortOrder();
+                }
+            }
+        });
+
+        document.addEventListener('dragend', () => {
+            if (draggedCard) {
+                draggedCard.style.opacity = '1';
+            }
+
+            const cards = document.querySelectorAll('.clickablebox-admin-card');
+            cards.forEach(el => {
+                el.classList.remove('drag-over');
+            });
+        });
+
+        updateSortOrder();
     };
-});
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initGrid);
+    } else {
+        initGrid();
+    }
+};

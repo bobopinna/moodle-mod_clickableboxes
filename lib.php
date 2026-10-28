@@ -153,6 +153,20 @@ function clickableboxes_save_boxes($instanceid, $data, $context) {
     // Collect all submitted boxes into an array so we can sort them.
     $boxestosave = [];
     for ($i = 0; $i < $data->box_repeats; $i++) {
+        if (isset($data->boxdeleted[$i]) && $data->boxdeleted[$i] == 1) {
+            if (!empty($data->boxid[$i])) {
+                $boxid = $data->boxid[$i];
+                
+                $DB->delete_records('clickableboxes_clicks', ['itemid' => $boxid]);
+                
+                $DB->delete_records('clickableboxes_items', ['id' => $boxid]);
+                
+                $fs->delete_area_files($context->id, 'mod_clickableboxes', 'boximage', $boxid);
+                $fs->delete_area_files($context->id, 'mod_clickableboxes', 'content', $boxid);
+            }
+            continue;
+        }
+
         $hascontent = !empty($data->boxcontent[$i]['text']) || !empty($data->boxlink[$i]) || isset($data->boximage[$i]);
         if ($hascontent) {
             $boxdata = new stdClass();
@@ -179,6 +193,9 @@ function clickableboxes_save_boxes($instanceid, $data, $context) {
         $box->sortorder = $sortcounter++;
         $box->content = $data->boxcontent[$i]['text'];
         $box->contentformat = $data->boxcontent[$i]['format'];
+        $box->boxname = $data->boxname[$i] ?? '';
+        $box->showboxname = $data->showboxname[$i] ?? 0;
+        $box->boximagealt = $data->boximagealt[$i] ?? '';
         $box->boxlink = $data->boxlink[$i] ?? '';
         $box->boxlinktarget = $data->boxlinktarget[$i] ?? 1;
 
@@ -216,13 +233,14 @@ function clickableboxes_save_boxes($instanceid, $data, $context) {
             $DB->update_record('clickableboxes_items', $box);
         }
     }
-
+/*
     // Remove any boxes deleted by the teacher and their corresponding images.
     $fs = get_file_storage();
     foreach ($existingids as $oldid) {
         $DB->delete_records('clickableboxes_items', ['id' => $oldid]);
         $fs->delete_area_files($context->id, 'mod_clickableboxes', 'boximage', $oldid);
     }
+*/
 }
 
 /**
@@ -274,7 +292,7 @@ function clickableboxes_get_coursemodule_info($coursemodule) {
 
         $content = format_text($rewrittentext, $box->contentformat, ['filter' => false]);
 
-        $link = !empty($box->boxlink) ? $box->boxlink : '';
+        $link = new moodle_url('/mod/clickableboxes/track.php', ['id' => $coursemodule->id, 'itemid' => $box->id]);
 
         $files = $fs->get_area_files($context->id, 'mod_clickableboxes', 'boximage', $box->id, 'sortorder', false);
         $imagehtml = '';
@@ -288,16 +306,26 @@ function clickableboxes_get_coursemodule_info($coursemodule) {
                 $file->get_filepath(),
                 $file->get_filename()
             );
-            $imagehtml = '<div class="clickablebox-img-wrapper"><img src="' . $imageurl . '" alt="" /></div>';
+
+            $alttext = !empty($box->boximagealt) ? s($box->boximagealt) : '';
+            $imagehtml = '<div class="clickablebox-img-wrapper">'
+                       . '<img src="' . $imageurl . '" alt="' . $alttext .'" title="' . $alttext . '" />'
+                       . '</div>';
         }
         $html .= '<div class="clickablebox-item">';
         if (!empty($link)) {
             $target = (!isset($box->boxlinktarget) || $box->boxlinktarget == 1) ? '_blank' : '_self';
             $html .= '<a href="' . $link . '" class="clickablebox-item-link" target="' . $target . '" rel="noopener noreferrer">';
         }
+
         if (!empty($imagehtml)) {
             $html .= $imagehtml;
         }
+
+        if (!empty($box->boxname) && !empty($box->showboxname)) {
+            $html .= '<h4 class="clickablebox-item-heading">' . s($box->boxname) . '</h4>';
+        }
+
         if (!empty($content)) {
             $html .= '<div class="clickablebox-content">' . $content . '</div>';
         }
@@ -314,6 +342,24 @@ function clickableboxes_get_coursemodule_info($coursemodule) {
 
     return $info;
 }
+
+
+/**
+ * Adds report page link in settings menu bar.
+ *
+ * @param stdClass $settingsnav Settings nav bar object.
+ * @param stdClass $clickableboxesnode Navigation node for clickable boxes.
+ * @return void
+ */
+function clickableboxes_extend_settings_navigation(settings_navigation $settingsnav, navigation_node $clickableboxesnode) {
+    global $PAGE;
+    
+    if (has_capability('moodle/course:manageactivities', $PAGE->cm->context)) {
+        $url = new moodle_url('/mod/clickableboxes/report.php', ['id' => $PAGE->cm->id]);
+        $clickableboxesnode->add(get_string('report'), $url, navigation_node::TYPE_SETTING, null, 'report');
+    }
+}
+
 
 /**
  * Serves the files attached to the module (the box images).

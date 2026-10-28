@@ -56,9 +56,24 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
         // Add a localized header and a visual separator for each box.
         $repeatarray[] = $mform->createElement('static', 'boxheading', get_string('boxnumber', 'clickableboxes', '{no}'), '<hr>');
 
-        // Hidden field to track the drag and drop sort order.
+        // Hidden fields for tracking ID, sort order, and deletion state.
+        $repeatarray[] = $mform->createElement('hidden', 'boxid', 0);
+        $mform->setType('boxid', PARAM_INT);
+
         $repeatarray[] = $mform->createElement('hidden', 'boxsortorder', 0);
         $mform->setType('boxsortorder', PARAM_INT);
+
+        $repeatarray[] = $mform->createElement('hidden', 'boxdeleted', 0);
+        $mform->setType('boxdeleted', PARAM_INT);
+
+        $strshowboxname = get_string('showboxname', 'clickableboxes');
+        $strboxname = get_string('boxname', 'clickableboxes');
+
+        $namegroup = [];
+        $namegroup[] = $mform->createElement('text', 'boxname', '', ['size' => '40']);
+        $namegroup[] = $mform->createElement('advcheckbox', 'showboxname', '', $strshowboxname, null, [0, 1]);
+        $repeatarray[] = $mform->createElement('group', 'boxnamegroup', $strboxname, $namegroup, ' &nbsp;&nbsp;&nbsp; ', false);
+        $mform->setType('boxname', PARAM_TEXT);
 
         $repeatarray[] = $mform->createElement(
             'filemanager',
@@ -67,6 +82,10 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
             null,
             ['subdirs' => 0, 'maxbytes' => $CFG->maxbytes, 'maxfiles' => 1, 'accepted_types' => 'image']
         );
+
+        $strboximagealt = get_string('boximagealt', 'clickableboxes');
+        $repeatarray[] = $mform->createElement('text', 'boximagealt', $strboximagealt, ['size' => '50']);
+        $mform->setType('boximagealt', PARAM_TEXT);
 
         $strnewwindow = get_string('opennewwindow', 'clickableboxes');
         $strboxlink = get_string('boxlink', 'clickableboxes');
@@ -105,7 +124,7 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
             'box_add_fields',
             1,
             get_string('addbox', 'clickableboxes'),
-            true
+        true
         );
 
         $this->standard_coursemodule_elements();
@@ -126,7 +145,31 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
             $i = 0;
             foreach ($boxes as $box) {
                 // Preload the hidden sort order field.
+                $defaultvalues['boxid'][$i] = $box->id;
                 $defaultvalues['boxsortorder'][$i] = $box->sortorder;
+                $defaultvalues['boxdeleted'][$i] = 0;
+
+                $defaultvalues['boxname'][$i] = $box->boxname;
+                $defaultvalues['showboxname'][$i] = $box->showboxname ?? 0;
+
+                // Preload the image in the filemanager using Moodle APIs.
+                $draftitemid = file_get_submitted_draft_itemid('boximage[' . $i . ']');
+                file_prepare_draft_area(
+                    $draftitemid,
+                    $context->id,
+                    'mod_clickableboxes',
+                    'boximage',
+                    $box->id,
+                    ['subdirs' => 0, 'maxfiles' => 1]
+                );
+                $defaultvalues['boximage'][$i] = $draftitemid;
+
+                // Preload image alt text.
+                $defaultvalues['boximagealt'][$i] = $box->boximagealt;
+
+                // Preload the link and target.
+                $defaultvalues['boxlink'][$i] = $box->boxlink;
+                $defaultvalues['boxlinktarget'][$i] = !empty($box->boxlinktarget) ? 1 : 0;
 
                 // Preload the text and prepare the embedded files for the editor.
                 $draftitemidcontent = file_get_submitted_draft_itemid('boxcontent[' . $i . ']');
@@ -147,22 +190,6 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
                     'itemid' => $draftitemidcontent,
                 ];
 
-                // Preload the link and target.
-                $defaultvalues['boxlink'][$i] = $box->boxlink;
-                $defaultvalues['boxlinktarget'][$i] = !empty($box->boxlinktarget) ? 1 : 0;
-
-                // Preload the image in the filemanager using Moodle APIs.
-                $draftitemid = file_get_submitted_draft_itemid('boximage[' . $i . ']');
-                file_prepare_draft_area(
-                    $draftitemid,
-                    $context->id,
-                    'mod_clickableboxes',
-                    'boximage',
-                    $box->id,
-                    ['subdirs' => 0, 'maxfiles' => 1]
-                );
-                $defaultvalues['boximage'][$i] = $draftitemid;
-
                 $i++;
             }
         }
@@ -182,6 +209,7 @@ class mod_clickableboxes_mod_form extends moodleform_mod {
             'boxnumber'   => get_string('boxnumber', 'clickableboxes', '###'),
             'clicktoedit' => get_string('clicktoedit', 'clickableboxes'),
             'backtogrid'  => get_string('backtogrid', 'clickableboxes'),
+            'deleteconfirm'=> get_string('deleteboxconfirm', 'clickableboxes'),
         ];
 
         // Call the AMD module ('pluginname/filename') and execute its 'init' function.

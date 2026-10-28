@@ -38,7 +38,7 @@ class backup_clickableboxes_activity_structure_step extends backup_activity_stru
         $items = new backup_nested_element('clickableboxes_items');
 
         $item = new backup_nested_element('clickableboxes_item', ['id'], [
-                'sortorder', 'boxlink', 'boxlinktarget', 'content', 'contentformat',
+                'sortorder', 'boxname', 'showboxname', 'boximagealt', 'boxlink', 'boxlinktarget', 'content', 'contentformat',
         ]);
 
         // Build the tree hierarchy.

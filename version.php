@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026080700;
+$plugin->version   = 2026102800;
 $plugin->requires  = 2024042200; // Require Moodle 4.4.
 $plugin->component = 'mod_clickableboxes';
 $plugin->maturity  = MATURITY_STABLE;
