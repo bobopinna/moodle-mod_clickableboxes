@@ -28,7 +28,7 @@
  * @param int $oldversion the version we are upgrading from
  * @return bool always true
  */
-function xmldb_clickableboxes_upgrade($oldversion=0) {
+function xmldb_clickableboxes_upgrade($oldversion = 0) {
 
     global $DB;
 

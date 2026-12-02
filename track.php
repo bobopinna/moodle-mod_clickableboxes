@@ -47,8 +47,8 @@
         'context' => $context,
         'other' => [
             'boxname' => $item->boxname,
-            'boxlink' => $item->boxlink
-        ]
+            'boxlink' => $item->boxlink,
+        ],
     ]);
     $event->add_record_snapshot('clickableboxes_items', $item);
     $event->trigger();

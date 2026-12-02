@@ -24,10 +24,14 @@
 
 namespace mod_clickableboxes\event;
 
-defined('MOODLE_INTERNAL') || die();
-
+/**
+ * Event for when a user clicks on a box.
+ *
+ * @package    mod_clickableboxes
+ * @copyright  2026
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 class box_clicked extends \core\event\base {
-
     /**
      * Init method.
      */
@@ -45,7 +49,7 @@ class box_clicked extends \core\event\base {
     public function get_description() {
         $msg = "The user with id '{$this->userid}' clicked the box with id '{$this->objectid}' ";
         $msg .= "in the clickableboxes activity with course module id '{$this->contextinstanceid}'.";
-        
+
         return $msg;
     }
 
@@ -66,7 +70,7 @@ class box_clicked extends \core\event\base {
     public function get_url() {
         return new \moodle_url('/mod/clickableboxes/track.php', [
             'id' => $this->contextinstanceid,
-            'itemid' => $this->objectid
+            'itemid' => $this->objectid,
         ]);
     }
 }
