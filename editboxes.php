@@ -243,7 +243,11 @@ if (empty($boxes)) {
             $imagehtml = html_writer::div($imgtag, 'clickablebox-img-wrapper');
         }
 
-        $contenthtml = html_writer::div($content, 'clickablebox-content');
+        $contenthtml = '';
+        if (!empty(trim($content))) {
+            $contenthtml = html_writer::div($content, 'clickablebox-content');
+        }
+
         $cardhtml = html_writer::div($imagehtml . $headinghtml . $contenthtml, 'clickablebox-item');
 
         // Bottoni di modifica del box.
