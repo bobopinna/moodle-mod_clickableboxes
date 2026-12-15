@@ -186,7 +186,10 @@ function clickableboxes_get_coursemodule_info($coursemodule) {
             $imagehtml = html_writer::div($imgtag, 'clickablebox-img-wrapper');
         }
 
-        $contenthtml = html_writer::div($content, 'clickablebox-content');
+        $contenthtml = '';
+        if (!empty(trim($content))) {
+            $contenthtml = html_writer::div($content, 'clickablebox-content');
+        }
 
         $linkhtml = html_writer::link($linkurl, $imagehtml . $headinghtml . $contenthtml, [
             'class' => 'clickablebox-item',
