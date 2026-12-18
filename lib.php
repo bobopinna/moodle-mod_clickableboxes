@@ -216,7 +216,11 @@ function clickableboxes_get_coursemodule_info($coursemodule) {
  * @return void
  */
 function clickableboxes_cm_info_dynamic(cm_info $cm) {
-    global $PAGE;
+    global $PAGE, $SCRIPT;
+
+    if (!in_array($SCRIPT, ['/course/view.php', '/course/section.php', '/index.php'], true)) { 
+        return; 
+    }
 
     if (has_capability('moodle/course:manageactivities', $cm->context) && $PAGE->user_is_editing()) {
         $editboxesurl = new moodle_url('/mod/clickableboxes/editboxes.php', ['id' => $cm->id]);
